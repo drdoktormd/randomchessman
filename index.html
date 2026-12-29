@@ -641,6 +641,8 @@ button:focus-visible,select:focus-visible,label.btn:focus-within,textarea:focus-
 .roller-title .roller-big{font-family:var(--slab);font-size:1.6rem}
 .roller-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 
+.ttype{color:var(--muted,#9d958a);font-weight:400;margin-right:2px}
+
 </style>
 </head>
 <body>
@@ -649,7 +651,6 @@ button:focus-visible,select:focus-visible,label.btn:focus-within,textarea:focus-
 </header>
 <main class="wrap">
   <h1>Chessman <span class="cap">C</span>haracter <span class="cap">R</span>oller</h1>
-  <p class="roller-sub">Roll a Chessman's Kynd, color, height, build, traits and colors. Lock any part you like, then reroll the rest. Nothing is saved, so copy the result before you leave.</p>
   <div class="roller-bar" role="group" aria-label="Roll controls">
     <button type="button" class="btn primary" id="roll">Reroll Unlocked</button>
     <button type="button" class="btn" id="all">Start Over</button>
@@ -659,7 +660,8 @@ button:focus-visible,select:focus-visible,label.btn:focus-within,textarea:focus-
 
   <section class="panel roller-title" aria-labelledby="h-title">
     <div class="roller-head"><h2 id="h-title"><span class="fa" aria-hidden="true">&#xf5a2;</span> <span class="cap">T</span>itle</h2>
-      <span class="roller-actions"><label class="btn small roller-lock"><input type="checkbox" id="lock-title"> Lock title</label>
+      <span class="roller-actions"><label class="btn small roller-lock"><input type="checkbox" id="lock-adj"> Lock adjective</label>
+      <label class="btn small roller-lock"><input type="checkbox" id="lock-noun"> Lock noun</label>
       <button type="button" class="btn small" id="reroll-title">Reroll Title</button></span></div>
     <p class="roller-big" id="title-text">&nbsp;</p>
   </section>
@@ -685,7 +687,6 @@ button:focus-visible,select:focus-visible,label.btn:focus-within,textarea:focus-
       <div class="roller-head"><h2 id="h-traits"><span class="fa" aria-hidden="true">&#xf5a0;</span> <span class="cap">T</span>raits</h2>
         <label class="btn small roller-lock"><input type="checkbox" id="lock-traits"> Lock traits</label></div>
       <ul class="roller-traits" id="traits"></ul>
-      <div id="specials"></div>
     </section>
 
     <section class="panel" aria-labelledby="h-colors">
@@ -704,7 +705,8 @@ button:focus-visible,select:focus-visible,label.btn:focus-within,textarea:focus-
 
 <footer class="foot">
   <div class="wrap">
-    Icons: Font Awesome Free (icons CC BY 4.0; font SIL OFL 1.1). Flower borders in the header: a public domain manuscript from the Metropolitan Museum of Art (object 461545).
+    Icons: Font Awesome Free (icons CC BY 4.0; font SIL OFL 1.1).<br>
+    Made with love and indigestion by DOKTOR at the end of 2026
   </div>
 </footer>
 
@@ -4240,9 +4242,12 @@ button:focus-visible,select:focus-visible,label.btn:focus-within,textarea:focus-
   function feet(inches) { var f = Math.floor(inches / 12), i = inches % 12; return f + ' ft' + (i ? ' ' + i + ' in' : ''); }
 
   /** A title as the site gives it: "The [Adjective] [Noun]", from free words only, never the same word twice. */
-  function rollTitle(prev) {
-    var T = DATA.titles, a, n, guard = 0;
-    do { a = pick(T.adjectives); n = pick(T.nouns); } while ((a === (prev && prev.adj) || n === (prev && prev.noun)) && guard++ < 50);
+  function rollTitle(prev, keep) {
+    var T = DATA.titles, k = keep || {}, a0 = prev && prev.adj, n0 = prev && prev.noun, a, n, guard = 0;
+    do {
+      a = k.adj && prev ? a0 : pick(T.adjectives);
+      n = k.noun && prev ? n0 : pick(T.nouns);
+    } while (guard++ < 50 && ((!k.adj && a === a0) || (!k.noun && n === n0)));
     return { adj: a, noun: n, text: 'The ' + a + ' ' + n };
   }
   root.ChessmanRoller = { rollTitle: rollTitle, load: load, rollAll: rollAll, rollTraitList: rollTraitList, specialChoices: specialChoices, slots: slots, rollColors: rollColors, rollHeight: rollHeight, remark: remark, feet: feet, hex: hex, hsl: hsl, KYNDS: KYNDS, SHELLS: SHELLS, BUILDS: BUILDS, HEIGHTS: HEIGHTS, byName: byName, traitsFit: fits, ACCENTS: ACCENTS };
@@ -4257,7 +4262,7 @@ button:focus-visible,select:focus-visible,label.btn:focus-within,textarea:focus-
   R.load(JSON.parse(document.getElementById('roller-data').textContent));
   var CH = { Pawn: 'f443', Knight: 'f441', Bishop: 'f43a', Rook: 'f447', Queen: 'f445', King: 'f43f' };
   var RARITY = { Common: '#46b99c', Uncommon: '#0697e0', Rare: '#8661db', Special: '#e6c90f', Mythic: '#e35990' };
-  var st = null, locks = { kynd: false, height: false, build: false, traits: false, colors: false, title: false };
+  var st = null, locks = { kynd: false, height: false, build: false, traits: false, colors: false, adj: false, noun: false };
   var $ = function (id) { return document.getElementById(id); };
   function meters(inches) { return (inches * 0.0254).toFixed(2) + ' m'; }
   function say(t) { $('status').textContent = t; }
@@ -4271,7 +4276,7 @@ button:focus-visible,select:focus-visible,label.btn:focus-within,textarea:focus-
     // Locked traits are kept where they still fit the Kynd and shell; the rest are rolled again under the same rules.
     var traits = R.rollTraitList(kynd, shell, !first && locks.traits ? { keep: old.traits } : {}).traits;
     var colors = !first && locks.colors ? old.colors : R.rollColors(R.slots(shell, traits));
-    var title = !first && locks.title ? old.title : R.rollTitle(first ? null : old.title);
+    var title = R.rollTitle(first ? null : old.title, { adj: !first && locks.adj, noun: !first && locks.noun });
     st = { kynd: kynd, shell: shell, height: height, build: build, traits: traits, colors: colors, title: title };
     render();
     say(first ? 'Rolled a new Chessman.' : 'Rerolled the unlocked parts.');
@@ -4288,7 +4293,7 @@ button:focus-visible,select:focus-visible,label.btn:focus-within,textarea:focus-
     $('build').textContent = st.build;
     renderTraits();
     renderColors();
-    ['kynd', 'height', 'build', 'traits', 'colors', 'title'].forEach(function (k) { $('lock-' + k).checked = locks[k]; });
+    ['kynd', 'height', 'build', 'traits', 'colors', 'adj', 'noun'].forEach(function (k) { $('lock-' + k).checked = locks[k]; });
   }
 
   function rarityTag(name) {
@@ -4304,30 +4309,12 @@ button:focus-visible,select:focus-visible,label.btn:focus-within,textarea:focus-
     st.traits.forEach(function (t) {
       var li = document.createElement('li');
       var nm = document.createElement('div'); nm.className = 'nm';
-      nm.textContent = t.name + ' ';
+      var ty = document.createElement('span'); ty.className = 'ttype'; ty.textContent = (t.cat || '') + ': ';
+      nm.appendChild(ty);
+      nm.appendChild(document.createTextNode(t.name + ' '));
       nm.appendChild(rarityTag(t.rarity));
       var ds = document.createElement('div'); ds.className = 'ds'; ds.textContent = t.desc || '';
       li.appendChild(nm); li.appendChild(ds); ul.appendChild(li);
-    });
-    var sp = $('specials'); sp.innerHTML = '';
-    st.traits.forEach(function (t, i) {
-      if (t.rarity !== 'Special') return;
-      var choices = R.specialChoices(st.kynd, st.shell, st.traits, i);
-      if (choices.indexOf(t.name) < 0) choices.unshift(t.name);
-      var box = document.createElement('div'); box.className = 'roller-special';
-      var lab = document.createElement('label'); lab.setAttribute('for', 'sp' + i); lab.textContent = 'Special trait (chosen after a Special roll)';
-      var sel = document.createElement('select'); sel.id = 'sp' + i;
-      choices.forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = n; if (n === t.name) o.selected = true; sel.appendChild(o); });
-      var dsc = document.createElement('div'); dsc.className = 'ds';
-      var show = function () { var x = R.byName(sel.value); dsc.textContent = x ? x.desc : ''; };
-      sel.addEventListener('change', function () {
-        var nt = R.byName(sel.value); if (!nt) return;
-        st.traits = st.traits.slice(); st.traits[i] = nt;
-        if (!locks.colors) st.colors = R.rollColors(R.slots(st.shell, st.traits));
-        render(); say('Special trait set to ' + nt.name + '.');
-      });
-      show(); sel.addEventListener('change', show);
-      box.appendChild(lab); box.appendChild(sel); box.appendChild(dsc); sp.appendChild(box);
     });
   }
 
@@ -4359,8 +4346,7 @@ button:focus-visible,select:focus-visible,label.btn:focus-within,textarea:focus-
     if (!st) return '';
     var lines = ['Chessman Character Roller', '', 'Title: ' + st.title.text, 'Kynd: ' + st.kynd, 'Shell color: ' + st.shell, 'Height: ' + R.feet(st.height) + ' (' + meters(st.height) + '), ' + R.remark(st.kynd, st.height), 'Build: ' + st.build, '', 'Traits:'];
     st.traits.forEach(function (t) {
-      var sp = t.rarity === 'Special' ? ' - chosen after a Special roll' : '';
-      lines.push('- ' + t.name + ' (' + t.rarity + sp + ')');
+      lines.push('- ' + (t.cat ? t.cat + ': ' : '') + t.name + ' (' + t.rarity + ')');
     });
     lines.push('', 'Colors:');
     var sl = R.slots(st.shell, st.traits);
@@ -4369,13 +4355,13 @@ button:focus-visible,select:focus-visible,label.btn:focus-within,textarea:focus-
   }
 
   $('roll').addEventListener('click', reroll);
-  $('all').addEventListener('click', function () { locks = { kynd: false, height: false, build: false, traits: false, colors: false, title: false }; reroll(); });
-  $('reroll-title').addEventListener('click', function () { if (!st) return reroll(); st.title = R.rollTitle(st.title); render(); say('Rerolled the title.'); });
+  $('all').addEventListener('click', function () { locks = { kynd: false, height: false, build: false, traits: false, colors: false, adj: false, noun: false }; reroll(); });
+  $('reroll-title').addEventListener('click', function () { if (!st) return reroll(); st.title = R.rollTitle(st.title, { adj: locks.adj, noun: locks.noun }); render(); say('Rerolled the title.'); });
   $('copy').addEventListener('click', function () {
     var box = $('copybox'), ta = $('copytext'); box.hidden = false; ta.value = asText(); ta.focus(); ta.select();
     copyText(ta.value, 'Copied the roll as text.');
   });
-  ['kynd', 'height', 'build', 'traits', 'colors', 'title'].forEach(function (k) {
+  ['kynd', 'height', 'build', 'traits', 'colors', 'adj', 'noun'].forEach(function (k) {
     $('lock-' + k).addEventListener('change', function (e) { locks[k] = e.target.checked; say(locks[k] ? 'Locked ' + k + '.' : 'Unlocked ' + k + '.'); });
   });
   document.addEventListener('keydown', function (e) {
